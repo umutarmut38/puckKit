@@ -9,7 +9,7 @@ use std::os::unix::net::UnixStream;
 use std::path::{Path, PathBuf};
 use std::process;
 use std::sync::OnceLock;
-use std::time::{SystemTime, UNIX_EPOCH};
+use std::sync::atomic::{AtomicU64, Ordering};
 
 use crate::protocol::{EventMessage, HelloMessage, Message, StateMessage, write_line};
 
@@ -21,6 +21,12 @@ const UNKNOWN_EUID: u32 = u32::MAX;
 
 /// Mode of the probe file that reveals the effective user ID.
 const PROBE_FILE_MODE: u32 = 0o600;
+
+/// Maximum attempts to allocate a fresh probe filename when a stale file collides.
+const MAX_PROBE_ATTEMPTS: usize = 8;
+
+/// Monotonic counter keeping concurrent euid probe files distinct within one process.
+static PROBE_SEQ: AtomicU64 = AtomicU64::new(0);
 
 /// Mode of directories that hold sockets: readable and writable by the owner only.
 const PRIVATE_DIR_MODE: u32 = 0o700;
@@ -177,19 +183,30 @@ fn probe_euid(fallback_dir: Option<&Path>) -> io::Result<u32> {
 
 /// Creates and unlinks a `0600` probe file inside `dir` to read the kernel-assigned owner UID.
 fn probe_euid_in(dir: &Path) -> io::Result<u32> {
-    let nanos = SystemTime::now()
-        .duration_since(UNIX_EPOCH)
-        .map_or(0, |d| d.subsec_nanos());
-    let path = dir.join(format!(".puck-euid-{}-{nanos}", process::id()));
-    let probe = OpenOptions::new()
-        .write(true)
-        .create_new(true)
-        .mode(PROBE_FILE_MODE)
-        .open(&path)?;
-    let owner = probe.metadata().map(|metadata| metadata.uid());
-    // The probe is already open, so a failed unlink only leaves an empty file behind.
-    let _ = fs::remove_file(&path);
-    owner
+    let pid = process::id();
+    for _ in 0..MAX_PROBE_ATTEMPTS {
+        let seq = PROBE_SEQ.fetch_add(1, Ordering::Relaxed);
+        let path = dir.join(format!(".puck-euid-{pid}-{seq}"));
+        match OpenOptions::new()
+            .write(true)
+            .create_new(true)
+            .mode(PROBE_FILE_MODE)
+            .open(&path)
+        {
+            Ok(probe) => {
+                let owner = probe.metadata().map(|metadata| metadata.uid());
+                // The probe is already open, so a failed unlink only leaves an empty file behind.
+                let _ = fs::remove_file(&path);
+                return owner;
+            }
+            Err(err) if err.kind() == io::ErrorKind::AlreadyExists => continue,
+            Err(err) => return Err(err),
+        }
+    }
+    Err(io::Error::new(
+        io::ErrorKind::AlreadyExists,
+        "could not allocate a unique euid probe file",
+    ))
 }
 
 /// Keeps ASCII letters, digits, `.`, `_`, and `-`; replaces everything else with `_`.

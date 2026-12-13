@@ -42,6 +42,24 @@ fn probe_euid_in_reads_owner_and_cleans_up() {
     assert_eq!(fs::read_dir(dir.path()).unwrap().count(), 0);
 }
 
+/// Concurrent probes in the same directory never collide on probe filenames.
+#[test]
+fn probe_euid_in_is_safe_under_concurrent_threads() {
+    let dir = tempfile::tempdir().unwrap();
+    let file = tempfile::tempfile().unwrap();
+    let expected = file.metadata().unwrap().uid();
+
+    std::thread::scope(|scope| {
+        let handles: Vec<_> = (0..16)
+            .map(|_| scope.spawn(|| probe_euid_in(dir.path()).unwrap()))
+            .collect();
+        for handle in handles {
+            assert_eq!(handle.join().unwrap(), expected);
+        }
+    });
+    assert_eq!(fs::read_dir(dir.path()).unwrap().count(), 0);
+}
+
 /// Returns the path of a socket file inside a private directory below `dir`.
 fn private_socket_path(dir: &Path) -> PathBuf {
     let path = dir.join("private").join("test.sock");
