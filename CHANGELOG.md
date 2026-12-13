@@ -2,6 +2,19 @@
 
 All notable changes to **puckKit** are documented in this file.
 
+## [0.1.1] - 2026-12-13
+
+### Changed
+
+- **`puck-client`**: `Sidecar::spawn` now always silences child `stdout` (`Stdio::null()`) so stdio
+  sidecars cannot write over full-screen TUI hosts.
+
+### Added
+
+- **`puck-client`**: `SidecarStderr` (`Inherit`, `Null`, `LogFile(PathBuf)`) and `SpawnConfig`
+  builders `.stderr(...)`, `.stderr_null()`, and `.stderr_log(path)` so full-screen TUI hosts can
+  discard or redirect child `stderr` to a log file.
+
 ## [0.1.0] - 2026-12-13
 
 Initial open-source release.

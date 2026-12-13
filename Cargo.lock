@@ -374,7 +374,7 @@ dependencies = [
 
 [[package]]
 name = "puck"
-version = "0.1.0"
+version = "0.1.1"
 dependencies = [
  "clap",
  "puck-client",
@@ -385,7 +385,7 @@ dependencies = [
 
 [[package]]
 name = "puck-client"
-version = "0.1.0"
+version = "0.1.1"
 dependencies = [
  "serde",
  "serde_json",
@@ -394,7 +394,7 @@ dependencies = [
 
 [[package]]
 name = "puckkit"
-version = "0.1.0"
+version = "0.1.1"
 dependencies = [
  "dispatch2",
  "libc",
