@@ -1,0 +1,26 @@
+{
+  "schema": 1,
+  "id": "bastet-v2",
+  "name": "BASTET-V2",
+  "description": "Chrome cyber-sphinx cat with a floating crystal",
+  "author": "puckKit",
+  "license": "MIT OR Apache-2.0",
+  "fps": 12,
+  "tile_size": 64,
+  "cols": 12,
+  "rows": 8,
+  "facing": "right",
+  "idle_sleep_secs": 30,
+  "petted_clip": "petted",
+  "default_clip": "idle",
+  "clips": {
+    "idle": {"start": 0, "count": 24, "looping": true},
+    "sleep": {"start": 24, "count": 24, "looping": true},
+    "working": {"start": 48, "count": 12, "looping": true},
+    "happy": {"start": 60, "count": 12, "looping": true},
+    "error": {"start": 72, "count": 12, "looping": true},
+    "petted": {"start": 84, "count": 12, "looping": false}
+  },
+  "aliases": {},
+  "transitions": []
+}

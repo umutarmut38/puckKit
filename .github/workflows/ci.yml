@@ -1,0 +1,47 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+env:
+  CARGO_TERM_COLOR: always
+
+jobs:
+  check:
+    name: Check (${{ matrix.os }})
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [macos-latest, ubuntu-latest]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          components: rustfmt, clippy
+      - uses: Swatinem/rust-cache@v2
+
+      - name: Format
+        run: cargo fmt --all --check
+      - name: Clippy
+        run: cargo clippy --workspace --all-targets -- -D warnings
+      - name: Test workspace
+        run: cargo test --workspace
+      - name: Check without starter packs
+        run: cargo check -p puckkit --no-default-features
+      - name: Test without starter packs
+        run: cargo test -p puckkit --no-default-features
+      - name: Test single starter pack feature
+        run: cargo test -p puckkit --no-default-features --features pack-cathode
+      - name: Test pack generators
+        run: python3 -m unittest discover -s tools/packs
+      - name: Check shell example syntax
+        run: bash -n examples/shell-hook.sh
+      - name: Keep puck-client free of png and objc2
+        run: |
+          if cargo tree -p puck-client -e normal --prefix none | grep -E '^(png|objc2)'; then
+            echo "puck-client must not depend on png or objc2" >&2
+            exit 1
+          fi

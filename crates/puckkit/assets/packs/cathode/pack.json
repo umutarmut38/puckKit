@@ -1,0 +1,50 @@
+{
+  "schema": 1,
+  "id": "cathode",
+  "name": "CATHODE",
+  "description": "CRT glitch buddy with a phosphor face screen and a plug tail",
+  "author": "puckKit",
+  "license": "MIT OR Apache-2.0",
+  "fps": 12,
+  "tile_size": 64,
+  "cols": 12,
+  "rows": 18,
+  "facing": "right",
+  "idle_sleep_secs": 30,
+  "quirk_clip": "quirk",
+  "quirk_after_loops": 3,
+  "petted_clip": "petted",
+  "default_clip": "idle",
+  "clips": {
+    "idle": {"start": 0, "count": 24, "looping": true},
+    "sleep": {"start": 24, "count": 24, "looping": true},
+    "working": {"start": 48, "count": 12, "looping": true},
+    "thinking": {"start": 60, "count": 16, "looping": true},
+    "happy": {"start": 76, "count": 12, "looping": true},
+    "celebrate": {"start": 88, "count": 16, "looping": true},
+    "sad": {"start": 104, "count": 16, "looping": true},
+    "angry": {"start": 120, "count": 12, "looping": true},
+    "error": {"start": 132, "count": 12, "looping": true},
+    "quirk": {"start": 144, "count": 18, "looping": false},
+    "petted": {"start": 162, "count": 12, "looping": false},
+    "wake_up": {"start": 174, "count": 8, "looping": false},
+    "fall_asleep": {"start": 182, "count": 8, "looping": false},
+    "into_happy": {"start": 190, "count": 6, "looping": false},
+    "into_error": {"start": 196, "count": 6, "looping": false},
+    "recover_error": {"start": 202, "count": 8, "looping": false}
+  },
+  "aliases": {
+    "building": "working",
+    "running": "working",
+    "judging": "thinking",
+    "crashed": "error"
+  },
+  "transitions": [
+    {"from": "sleep", "to": "*", "clip": "wake_up"},
+    {"from": "*", "to": "sleep", "clip": "fall_asleep"},
+    {"from": "error", "to": "*", "clip": "recover_error"},
+    {"from": "*", "to": "error", "clip": "into_error"},
+    {"from": "*", "to": "happy", "clip": "into_happy"},
+    {"from": "*", "to": "celebrate", "clip": "into_happy"}
+  ]
+}

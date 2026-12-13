@@ -1,0 +1,21 @@
+[package]
+name = "puck"
+description = "Standalone puckKit companion pet: sidecar, foreground daemon, and socket client CLI"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+homepage.workspace = true
+readme = "../../README.md"
+keywords = ["desktop-pet", "companion", "macos", "cli", "overlay"]
+categories = ["command-line-utilities", "gui", "os::macos-apis"]
+
+[dependencies]
+puck-client.workspace = true
+puckkit.workspace = true
+clap.workspace = true
+thiserror.workspace = true
+
+[dev-dependencies]
+tempfile.workspace = true

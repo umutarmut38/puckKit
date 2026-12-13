@@ -1,0 +1,124 @@
+[package]
+name = "puckkit"
+description = "Lightweight native companion pet framework driven by manifest-defined sprite packs"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+homepage.workspace = true
+readme = "../../README.md"
+keywords = ["desktop-pet", "companion", "macos", "overlay", "sprites"]
+categories = ["gui", "os::macos-apis", "development-tools"]
+
+[dependencies]
+puck-client.workspace = true
+png.workspace = true
+serde.workspace = true
+serde_json.workspace = true
+thiserror.workspace = true
+
+[target.'cfg(unix)'.dependencies]
+libc = "0.2"
+
+[target.'cfg(target_os = "macos")'.dependencies]
+dispatch2 = "0.3"
+objc2 = "0.6"
+objc2-app-kit = { version = "0.3", default-features = false, features = [
+    "std",
+    "libc",
+    "NSApplication",
+    "NSButton",
+    "NSCell",
+    "NSColor",
+    "NSControl",
+    "NSEvent",
+    "NSFont",
+    "NSGraphics",
+    "NSGraphicsContext",
+    "NSMenu",
+    "NSMenuItem",
+    "NSPanel",
+    "NSParagraphStyle",
+    "NSResponder",
+    "NSRunningApplication",
+    "NSScreen",
+    "NSStatusBar",
+    "NSStatusBarButton",
+    "NSStatusItem",
+    "NSTextField",
+    "NSTrackingArea",
+    "NSView",
+    "NSVisualEffectView",
+    "NSWindow",
+    "NSWorkspace",
+    "objc2-core-foundation",
+    "objc2-core-graphics",
+    "objc2-quartz-core",
+] }
+objc2-core-foundation = { version = "0.3", default-features = false, features = [
+    "std",
+    "CFBase",
+    "CFCGTypes",
+    "CFData",
+    "objc2",
+] }
+objc2-core-graphics = { version = "0.3", default-features = false, features = [
+    "std",
+    "CGColor",
+    "CGColorSpace",
+    "CGDataProvider",
+    "CGImage",
+    "objc2",
+] }
+objc2-foundation = { version = "0.3", default-features = false, features = [
+    "std",
+    "NSArray",
+    "NSDate",
+    "NSDictionary",
+    "NSGeometry",
+    "NSNotification",
+    "NSObjCRuntime",
+    "NSObject",
+    "NSRunLoop",
+    "NSString",
+    "NSTimer",
+    "NSURL",
+    "objc2-core-foundation",
+] }
+objc2-quartz-core = { version = "0.3", default-features = false, features = [
+    "std",
+    "CALayer",
+    "CATransaction",
+    "CATransform3D",
+    "objc2-core-foundation",
+    "objc2-core-graphics",
+] }
+
+[dev-dependencies]
+tempfile.workspace = true
+
+[[example]]
+name = "custom_pet"
+required-features = ["pack-kitsune-9"]
+
+[features]
+default = ["packs"]
+packs = [
+    "pack-cathode",
+    "pack-axo-lab",
+    "pack-kitsune-9",
+    "pack-mino-09",
+    "pack-ariadne",
+    "pack-corvus-x",
+    "pack-onibot",
+    "pack-bastet-v2",
+]
+pack-cathode = []
+pack-axo-lab = []
+pack-kitsune-9 = []
+pack-mino-09 = []
+pack-ariadne = []
+pack-corvus-x = []
+pack-onibot = []
+pack-bastet-v2 = []

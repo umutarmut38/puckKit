@@ -1,0 +1,21 @@
+[workspace]
+resolver = "3"
+members = ["crates/puck", "crates/puck-client", "crates/puckkit"]
+
+[workspace.package]
+version = "0.1.0"
+edition = "2024"
+rust-version = "1.88"
+license = "MIT OR Apache-2.0"
+repository = "https://github.com/umutarmut38/puckKit"
+homepage = "https://github.com/umutarmut38/puckKit"
+
+[workspace.dependencies]
+puck-client = { version = "0.1.0", path = "crates/puck-client" }
+puckkit = { version = "0.1.0", path = "crates/puckkit" }
+serde = { version = "1.0", features = ["derive"] }
+serde_json = "1.0"
+thiserror = "2.0"
+png = "0.18"
+clap = { version = "4.6", features = ["derive"] }
+tempfile = "3"
