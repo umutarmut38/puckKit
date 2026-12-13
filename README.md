@@ -177,7 +177,9 @@ fn main() -> std::io::Result<()> {
 }
 ```
 
-`focus_current_pid` lets a click on the bubble bring the host's window forward.
+`focus_current_pid` lets a click on the bubble bring the host's window forward. `Sidecar::spawn`
+silences the child's stdout automatically; full-screen TUI hosts can also call `.stderr_null()` or
+`.stderr_log(path)` so stray diagnostics never draw over the alternate screen.
 
 `SocketClient` sends the same messages to a daemon that was started with `puck serve`:
 

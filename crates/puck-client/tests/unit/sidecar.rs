@@ -1,4 +1,4 @@
-//! Unit tests for argument building and binary lookup.
+//! Unit tests for argument building, stdio handling, and binary lookup.
 
 use super::*;
 
@@ -62,4 +62,94 @@ fn resolve_program_leaves_bare_name_for_path_lookup() {
         resolve_program_in(Path::new("puck"), None),
         Path::new("puck")
     );
+}
+
+/// Stderr defaults to `Inherit`, updates through the builders, and keeps `SpawnConfig` cloneable.
+#[test]
+fn stderr_defaults_to_inherit_and_updates_via_builders() {
+    let default_cfg = SpawnConfig::new("puck");
+    assert_eq!(default_cfg.stderr, SidecarStderr::Inherit);
+
+    let null_cfg = default_cfg.clone().stderr_null();
+    assert_eq!(null_cfg.stderr, SidecarStderr::Null);
+
+    let log_cfg = null_cfg.clone().stderr_log("logs/pet.log");
+    assert_eq!(
+        log_cfg.stderr,
+        SidecarStderr::LogFile(PathBuf::from("logs/pet.log"))
+    );
+
+    let reset_cfg = log_cfg.stderr(SidecarStderr::Inherit);
+    assert_eq!(reset_cfg.stderr, SidecarStderr::Inherit);
+}
+
+/// `Sidecar::spawn` always silences child stdout to `/dev/null`.
+#[test]
+fn spawn_silences_stdout() {
+    let dir = tempfile::tempdir().unwrap();
+    let marker = dir.path().join("stdout-null");
+    let config = SpawnConfig::new("/bin/sh").args([
+        "-c",
+        "[ /dev/stdout -ef /dev/null ] && printf silenced > \"$1\"",
+        "sh",
+        marker.to_str().unwrap(),
+    ]);
+
+    let sidecar = Sidecar::spawn(config).unwrap();
+    drop(sidecar);
+
+    assert_eq!(fs::read_to_string(&marker).unwrap(), "silenced");
+}
+
+/// `stderr_null` routes child stderr to `/dev/null`.
+#[test]
+fn stderr_null_discards_child_stderr() {
+    let dir = tempfile::tempdir().unwrap();
+    let marker = dir.path().join("stderr-null");
+    let config = SpawnConfig::new("/bin/sh")
+        .args([
+            "-c",
+            "[ /dev/stderr -ef /dev/null ] && printf discarded > \"$1\"",
+            "sh",
+            marker.to_str().unwrap(),
+        ])
+        .stderr_null();
+
+    let sidecar = Sidecar::spawn(config).unwrap();
+    drop(sidecar);
+
+    assert_eq!(fs::read_to_string(&marker).unwrap(), "discarded");
+}
+
+/// `stderr_log` creates missing parent directories and appends child stderr across runs.
+#[test]
+fn stderr_log_creates_parent_dirs_and_appends_child_stderr() {
+    let dir = tempfile::tempdir().unwrap();
+    let log = dir.path().join("nested").join("logs").join("pet.log");
+
+    for line in ["first warning", "second warning"] {
+        let config = SpawnConfig::new("/bin/sh")
+            .args(["-c", "printf '%s\n' \"$1\" >&2", "sh", line])
+            .stderr_log(&log);
+        let sidecar = Sidecar::spawn(config).unwrap();
+        drop(sidecar);
+    }
+
+    assert_eq!(
+        fs::read_to_string(&log).unwrap(),
+        "first warning\nsecond warning\n"
+    );
+}
+
+/// An unwritable `stderr_log` path fails before spawning the child process.
+#[test]
+fn stderr_log_error_prevents_spawning_child() {
+    let dir = tempfile::tempdir().unwrap();
+    let marker = dir.path().join("ran");
+    let config = SpawnConfig::new("/bin/sh")
+        .args(["-c", "printf ran > \"$1\"", "sh", marker.to_str().unwrap()])
+        .stderr_log(dir.path());
+
+    assert!(Sidecar::spawn(config).is_err());
+    assert!(!marker.exists());
 }

@@ -16,7 +16,7 @@ pub use protocol::{
 };
 
 /// Crate-root re-exports of the sidecar API.
-pub use sidecar::{Sidecar, SpawnConfig};
+pub use sidecar::{Sidecar, SidecarStderr, SpawnConfig};
 
 /// Crate-root re-exports of the Unix socket API.
 pub use socket::{SocketClient, default_socket_path, ensure_socket_dir, sanitize_segment};

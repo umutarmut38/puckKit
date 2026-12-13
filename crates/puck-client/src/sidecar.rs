@@ -2,6 +2,7 @@
 
 use std::env;
 use std::ffi::{OsStr, OsString};
+use std::fs::{self, OpenOptions};
 use std::io;
 use std::path::{Path, PathBuf};
 use std::process::{Child, Command, Stdio};
@@ -15,6 +16,18 @@ const SHUTDOWN_GRACE: Duration = Duration::from_millis(500);
 
 /// Pause between exit checks while waiting for the child.
 const POLL_INTERVAL: Duration = Duration::from_millis(20);
+
+/// Where the spawned sidecar process sends its standard error stream.
+#[derive(Debug, Clone, Default, PartialEq, Eq)]
+pub enum SidecarStderr {
+    /// Inherit the parent process's standard error (default).
+    #[default]
+    Inherit,
+    /// Discard standard error, keeping full-screen TUI hosts clean.
+    Null,
+    /// Append standard error to a log file, creating missing parent directories first.
+    LogFile(PathBuf),
+}
 
 /// How to find, start, and greet a sidecar process.
 #[derive(Debug, Clone)]
@@ -33,6 +46,8 @@ pub struct SpawnConfig {
     focus_current_pid: bool,
     /// Pass `--stdio` to force sidecar mode.
     stdio_flag: bool,
+    /// Destination for the child's standard error stream.
+    stderr: SidecarStderr,
 }
 
 impl SpawnConfig {
@@ -46,6 +61,7 @@ impl SpawnConfig {
             hello: None,
             focus_current_pid: false,
             stdio_flag: false,
+            stderr: SidecarStderr::Inherit,
         }
     }
 
@@ -96,6 +112,24 @@ impl SpawnConfig {
         self
     }
 
+    /// Sets the destination for the child's standard error stream.
+    pub fn stderr(mut self, stderr: SidecarStderr) -> Self {
+        self.stderr = stderr;
+        self
+    }
+
+    /// Discards the child's standard error stream so it cannot draw over a full-screen TUI.
+    pub fn stderr_null(mut self) -> Self {
+        self.stderr = SidecarStderr::Null;
+        self
+    }
+
+    /// Appends the child's standard error stream to `path`, creating parent directories if needed.
+    pub fn stderr_log(mut self, path: impl Into<PathBuf>) -> Self {
+        self.stderr = SidecarStderr::LogFile(path.into());
+        self
+    }
+
     /// Builds the argument list: generated flags first, then the extra arguments.
     fn cli_args(&self) -> Vec<OsString> {
         let mut args = Vec::new();
@@ -131,12 +165,15 @@ pub struct Sidecar {
 }
 
 impl Sidecar {
-    /// Starts the sidecar with a piped stdin and sends the initial handshake if configured.
+    /// Starts the sidecar with piped stdin, silenced stdout, and the configured stderr policy.
     pub fn spawn(config: SpawnConfig) -> io::Result<Self> {
         let program = resolve_program(&config.program);
+        let stderr = open_stderr(&config.stderr)?;
         let child = Command::new(program)
             .args(config.cli_args())
             .stdin(Stdio::piped())
+            .stdout(Stdio::null())
+            .stderr(stderr)
             .spawn()?;
         let mut sidecar = Self { child };
         if let Some(hello) = config.initial_hello() {
@@ -241,12 +278,27 @@ fn has_directory_part(program: &Path) -> bool {
         .is_some_and(|dir| !dir.as_os_str().is_empty())
 }
 
+/// Opens the `Stdio` handle described by `stderr`, creating parent directories for log files.
+fn open_stderr(stderr: &SidecarStderr) -> io::Result<Stdio> {
+    match stderr {
+        SidecarStderr::Inherit => Ok(Stdio::inherit()),
+        SidecarStderr::Null => Ok(Stdio::null()),
+        SidecarStderr::LogFile(path) => {
+            if let Some(parent) = path.parent().filter(|dir| !dir.as_os_str().is_empty()) {
+                fs::create_dir_all(parent)?;
+            }
+            let file = OpenOptions::new().create(true).append(true).open(path)?;
+            Ok(Stdio::from(file))
+        }
+    }
+}
+
 /// Builds the error for sending after stdin was closed.
 fn stdin_closed() -> io::Error {
     io::Error::new(io::ErrorKind::BrokenPipe, "sidecar stdin is closed")
 }
 
-/// Unit tests for argument building and binary lookup.
+/// Unit tests for argument building, stdio handling, and binary lookup.
 #[cfg(test)]
 #[path = "../tests/unit/sidecar.rs"]
 mod tests;
