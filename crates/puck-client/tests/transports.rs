@@ -221,16 +221,27 @@ fn ensure_socket_dir_rejects_symlinked_parent() {
 fn sidecar_streams_hello_and_messages_and_exits_cleanly_on_drop() {
     let dir = tempfile::tempdir().unwrap();
     let out = dir.path().join("captured.ndjson");
-    let script = format!("cat > '{}'", out.display());
+    let ready = dir.path().join("ready");
+    let script =
+        "printf ok > \"$2\"; while IFS= read -r line; do printf '%s\n' \"$line\"; done > \"$1\"";
 
-    let mut sidecar = Sidecar::spawn(SpawnConfig::new("/bin/sh").args(["-c", &script]).hello(
-        HelloMessage {
-            app: Patch::Value("demo".into()),
-            focus_pid: Patch::Value(123),
-            ..HelloMessage::default()
-        },
-    ))
+    let mut sidecar = Sidecar::spawn(
+        SpawnConfig::new("/bin/sh")
+            .args([
+                "-c",
+                script,
+                "sh",
+                out.to_str().unwrap(),
+                ready.to_str().unwrap(),
+            ])
+            .hello(HelloMessage {
+                app: Patch::Value("demo".into()),
+                focus_pid: Patch::Value(123),
+                ..HelloMessage::default()
+            }),
+    )
     .unwrap();
+    wait_for_file(&ready);
     sidecar.state(StateMessage::new(states::WORKING)).unwrap();
     sidecar.quit().unwrap();
     drop(sidecar);
@@ -247,11 +258,11 @@ fn sidecar_streams_hello_and_messages_and_exits_cleanly_on_drop() {
 fn sidecar_focus_current_pid_fills_hello_focus_pid() {
     let dir = tempfile::tempdir().unwrap();
     let out = dir.path().join("captured.ndjson");
-    let script = format!("cat > '{}'", out.display());
+    let script = "IFS= read -r line && printf '%s\n' \"$line\" > \"$1\"";
 
-    let sidecar = Sidecar::spawn(
+    let mut sidecar = Sidecar::spawn(
         SpawnConfig::new("/bin/sh")
-            .args(["-c", &script])
+            .args(["-c", script, "sh", out.to_str().unwrap()])
             .focus_current_pid()
             .hello(HelloMessage {
                 app: Patch::Value("demo".into()),
@@ -259,6 +270,7 @@ fn sidecar_focus_current_pid_fills_hello_focus_pid() {
             }),
     )
     .unwrap();
+    wait_for_exit(&mut sidecar);
     drop(sidecar);
 
     let msgs = read_messages(&out);
@@ -312,6 +324,28 @@ fn read_messages(path: &Path) -> Vec<Message> {
 /// Returns the permission bits of a directory.
 fn dir_mode(path: &Path) -> u32 {
     std::fs::metadata(path).unwrap().permissions().mode() & 0o777
+}
+
+/// Waits until `path` appears on disk.
+fn wait_for_file(path: &Path) {
+    let deadline = Instant::now() + WAIT_LIMIT;
+    while !path.exists() {
+        assert!(
+            Instant::now() < deadline,
+            "child never created {}",
+            path.display()
+        );
+        thread::sleep(Duration::from_millis(10));
+    }
+}
+
+/// Waits until the sidecar child exits on its own.
+fn wait_for_exit(sidecar: &mut Sidecar) {
+    let deadline = Instant::now() + WAIT_LIMIT;
+    while sidecar.is_alive() {
+        assert!(Instant::now() < deadline, "child never exited");
+        thread::sleep(Duration::from_millis(10));
+    }
 }
 
 /// Waits until the child script has written its process ID.

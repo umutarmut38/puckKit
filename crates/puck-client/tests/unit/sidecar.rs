@@ -95,7 +95,8 @@ fn spawn_silences_stdout() {
         marker.to_str().unwrap(),
     ]);
 
-    let sidecar = Sidecar::spawn(config).unwrap();
+    let mut sidecar = Sidecar::spawn(config).unwrap();
+    wait_until_exited(&mut sidecar);
     drop(sidecar);
 
     assert_eq!(fs::read_to_string(&marker).unwrap(), "silenced");
@@ -115,7 +116,8 @@ fn stderr_null_discards_child_stderr() {
         ])
         .stderr_null();
 
-    let sidecar = Sidecar::spawn(config).unwrap();
+    let mut sidecar = Sidecar::spawn(config).unwrap();
+    wait_until_exited(&mut sidecar);
     drop(sidecar);
 
     assert_eq!(fs::read_to_string(&marker).unwrap(), "discarded");
@@ -131,7 +133,8 @@ fn stderr_log_creates_parent_dirs_and_appends_child_stderr() {
         let config = SpawnConfig::new("/bin/sh")
             .args(["-c", "printf '%s\n' \"$1\" >&2", "sh", line])
             .stderr_log(&log);
-        let sidecar = Sidecar::spawn(config).unwrap();
+        let mut sidecar = Sidecar::spawn(config).unwrap();
+        wait_until_exited(&mut sidecar);
         drop(sidecar);
     }
 
@@ -152,4 +155,13 @@ fn stderr_log_error_prevents_spawning_child() {
 
     assert!(Sidecar::spawn(config).is_err());
     assert!(!marker.exists());
+}
+
+/// Waits for a short-lived shell child to exit so slow hosts do not kill it on `Drop`.
+fn wait_until_exited(sidecar: &mut Sidecar) {
+    let deadline = Instant::now() + Duration::from_secs(10);
+    while sidecar.is_alive() {
+        assert!(Instant::now() < deadline, "sidecar child never exited");
+        thread::sleep(Duration::from_millis(10));
+    }
 }
